@@ -1,0 +1,102 @@
+# ContractOps local stack: PostgreSQL (source of truth), Redis (optional, wake-up only),
+# one-shot migrations, the API (no key) and the worker (the only holder of a key).
+#
+# Secrets are NOT in this file. Before `docker compose up`:
+#   mkdir -p secrets && chmod 700 secrets
+#   printf '%s' "$POSTGRES_PASSWORD_VALUE" > secrets/postgres_password   # any strong value
+#   stellar keys secret <testnet-identity> > secrets/signer_key           # testnet-only identity
+#   chmod 600 secrets/*
+#   docker run --rm contractops-token --id demo --contract payment_vault --methods deposit,withdraw
+#     (stdout = the client's token, shown once; stderr = the entry for secrets/api_clients.json)
+# See docs/deployment.md.
+
+name: contractops
+
+x-app-env: &app-env
+  CONTRACTOPS_NETWORK: testnet
+  CONTRACTOPS_RPC_URL: ${CONTRACTOPS_RPC_URL:-https://soroban-testnet.stellar.org}
+  CONTRACTOPS_LOG_FORMAT: json
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: contractops
+      POSTGRES_DB: contractops
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U contractops -d contractops"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # Not published to the host: only the compose network can reach it.
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Distroless images have no shell, so the database URL cannot be assembled from the
+  # secret file at runtime: it comes from the operator's .env (git-ignored) or shell.
+  migrate:
+    build: {context: ., target: migrate}
+    image: contractops-migrate
+    environment:
+      CONTRACTOPS_DATABASE_URL: ${CONTRACTOPS_DATABASE_URL:?set CONTRACTOPS_DATABASE_URL in .env (see .env.example)}
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: "no"
+
+  api:
+    build: {context: ., target: api, args: {VERSION: "${VERSION:-dev}"}}
+    image: contractops-api
+    environment:
+      <<: *app-env
+      CONTRACTOPS_DATABASE_URL: ${CONTRACTOPS_DATABASE_URL:?set CONTRACTOPS_DATABASE_URL in .env (see .env.example)}
+      CONTRACTOPS_API_LISTEN_ADDR: 0.0.0.0:8080
+      CONTRACTOPS_API_CLIENTS_FILE: /run/secrets/api_clients
+    secrets: [api_clients]
+    # Secret files keep the host owner and mode 0600 (required by the config loader), so the
+    # container must run as the host user that owns them. Set CONTRACTOPS_UID/GID in .env.
+    user: "${CONTRACTOPS_UID:-1000}:${CONTRACTOPS_GID:-1000}"
+    ports: ["127.0.0.1:8080:8080"]   # loopback only; put a TLS reverse proxy in front for anything else
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  worker:
+    build: {context: ., target: worker, args: {VERSION: "${VERSION:-dev}"}}
+    image: contractops-worker
+    environment:
+      <<: *app-env
+      CONTRACTOPS_DATABASE_URL: ${CONTRACTOPS_DATABASE_URL:?set CONTRACTOPS_DATABASE_URL in .env (see .env.example)}
+      CONTRACTOPS_ARTIFACTS_PATH: /artifacts/caatinga.artifacts.json
+      CONTRACTOPS_WATCH_POLL_INTERVAL: 2s     # bind-mounted single files miss rename events; polling covers it
+      CONTRACTOPS_SIGNER_KEY_FILE: /run/secrets/signer_key
+    secrets: [signer_key]
+    user: "${CONTRACTOPS_UID:-1000}:${CONTRACTOPS_GID:-1000}"
+    volumes:
+      - ./caatinga.artifacts.json:/artifacts/caatinga.artifacts.json:ro
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+secrets:
+  postgres_password: {file: ./secrets/postgres_password}
+  signer_key:        {file: ./secrets/signer_key}
+  api_clients:       {file: ./secrets/api_clients.json}
+
+volumes:
+  pgdata:

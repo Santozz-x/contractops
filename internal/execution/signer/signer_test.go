@@ -20,6 +20,7 @@ import (
 	"contractops/internal/config"
 	"contractops/internal/contracts/registry"
 	"contractops/internal/execution"
+	"contractops/internal/execution/args"
 	"contractops/internal/execution/builder"
 	"contractops/internal/storage"
 )
@@ -211,7 +212,7 @@ func TestExtraSignerAuthAndFeeBumpAreRefused(t *testing.T) {
 	g, _ := txnbuild.TransactionFromXDR(req.EnvelopeXDR)
 	tx, _ := g.Transaction()
 	inv := tx.Operations()[0].(*txnbuild.InvokeHostFunction)
-	addr, _ := builder.ParseAddress(r.kp.Address())
+	addr, _ := args.ParseAddress(r.kp.Address())
 	inv.Auth = []xdr.SorobanAuthorizationEntry{{
 		Credentials: xdr.SorobanCredentials{Type: xdr.SorobanCredentialsTypeSorobanCredentialsAddress,
 			Address: &xdr.SorobanAddressCredentials{Address: addr, Signature: xdr.ScVal{Type: xdr.ScValTypeScvVoid}}},

@@ -12,6 +12,7 @@ import (
 
 	"contractops/internal/clock"
 	"contractops/internal/execution"
+	"contractops/internal/execution/args"
 )
 
 // Unsigned is the simulation input: a transaction with an empty footprint and no auth.
@@ -74,7 +75,7 @@ func (b *TxBuilder) Build(_ context.Context, c execution.Call, seq int64) (Unsig
 	if len(c.Method) == 0 || len(c.Method) > 32 {
 		return Unsigned{}, errors.New("builder: method must be 1-32 characters")
 	}
-	contract, err := ParseAddress(c.Deployment.ContractID)
+	contract, err := args.ParseAddress(c.Deployment.ContractID)
 	if err != nil || contract.Type != xdr.ScAddressTypeScAddressTypeContract {
 		return Unsigned{}, errors.New("builder: deployment contract id is not a valid C... address")
 	}

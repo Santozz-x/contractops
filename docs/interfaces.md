@@ -848,6 +848,38 @@ var (ErrIllegalTransition = errors.New("operation: illegal transition"); ErrStat
 
 ---
 
+## 9A. HTTP API and processes — as built (T-004)
+
+Source of truth for the routes is `internal/api/openapi.json`, served at `GET /api/v1/openapi.json`;
+`TestOpenAPIMatchesRoutes` fails when a route and the document disagree.
+
+**Processes.**
+
+| Binary | Holds a key | Does | Env it requires |
+|---|---|---|---|
+| `cmd/api` | no (its dependency graph has no signer, builder, simulator, submitter, executor, reconciler, `keypair` or `txnbuild`: `internal/api/arch_test.go`) | HTTP, intake, reads | database, `CONTRACTOPS_API_CLIENTS_FILE` |
+| `cmd/worker` | yes, loaded once from a file or a named variable and registered under `CONTRACTOPS_SIGNER_KEY_REF` | registry watcher (cluster singleton by advisory lock), 2 executor loops, 1 reconciler loop, hourly idempotency purge | database, signer source |
+| `cmd/migrate` | no | schema | database |
+| `cmd/token` | no | creates a token (stdout, once) and its clients-file entry (stderr; SHA-256 only) | none |
+
+`api healthcheck` probes the local `/api/v1/health` (distroless images have no curl).
+
+**Clients file** (`CONTRACTOPS_API_CLIENTS_FILE`, mode 0600 or stricter, strict decoding, raw token fields rejected):
+`{"clients":[{"id","token_sha256","key_ref","allow":[{"contract","methods":[...]}],"rate_per_minute","burst","admin"}]}`.
+The caller never chooses `key_ref` or the network: both come from this file and the server config.
+Allow is deny-by-default and is checked against the logical contract name, not a contract ID.
+
+**Decision Q-02 (no answer from the user yet; recommendation applied).** `POST /operations` accepts
+state-changing invocations only. Read-only calls (for example a balance) are not offered through the
+API in v1, because the API process has no simulator by design. The evidence reads in the e2e are done
+by a test helper that simulates directly. Revisit if the user wants reads.
+
+**Rate limiting** is per process and in memory (courtesy only: the worker never trusts it for safety).
+Redis is not used by v1.
+
+**Error envelope.** Every non-2xx body is `{"error":{"code","message","correlation_id","details?"}}`.
+Messages never echo arguments, tokens or SQL text.
+
 ## 10. Contradictions and risks raised by this design (not silently resolved)
 
 IDs `X-nn` are architecture findings; `D-nn` are cross-agent dependencies. Also listed in the report.

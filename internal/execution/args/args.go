@@ -1,6 +1,7 @@
-// Package builder turns a typed JSON argument list into Soroban values and
-// builds the transaction that is sent to simulation.
-package builder
+// Package args turns a typed JSON argument list into Soroban values. It is pure
+// validation and conversion (no network, no keys), so the API can reject bad
+// requests with the exact same rules the worker applies later.
+package args
 
 import (
 	"bytes"
@@ -26,7 +27,7 @@ const (
 )
 
 // ErrInvalidArgs wraps every argument problem. Messages never echo values.
-var ErrInvalidArgs = errors.New("builder: invalid arguments")
+var ErrInvalidArgs = errors.New("args: invalid arguments")
 
 func argErr(path, msg string) error {
 	return fmt.Errorf("%w: %s: %s", ErrInvalidArgs, path, msg)

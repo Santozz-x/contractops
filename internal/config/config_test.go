@@ -580,3 +580,35 @@ func TestWithFeeMargin(t *testing.T) {
 func TestFromEnvironIgnoresMalformedEntries(t *testing.T) {
 	mustLoad(t, []string{"NOEQUALSIGN", "=novar", EnvNetwork + "=testnet"}, Requirements{})
 }
+
+func TestAPIClientsFileAndWorkerSettings(t *testing.T) {
+	// The API cannot start without a clients file; the worker does not need one.
+	if _, err := FromEnviron(baseEnv(), Requirements{Database: true, APIClients: true}); err == nil ||
+		!strings.Contains(err.Error(), EnvAPIClientsFile) {
+		t.Fatalf("err = %v", err)
+	}
+	c := mustLoad(t, append(baseEnv(), EnvAPIClientsFile+"=/run/secrets/clients.json", EnvMaxFeeStroops+"=2500000",
+		EnvWorkerID+"=worker-a.1", EnvSignerKeyRef+"=ops-key"), Requirements{Database: true, APIClients: true})
+	if c.API.ClientsFile != "/run/secrets/clients.json" || c.Execution.MaxFeeStroops != 2_500_000 ||
+		c.Execution.WorkerID != "worker-a.1" || c.Signer.KeyRef != "ops-key" {
+		t.Fatalf("loaded = %+v / %+v / %+v", c.API, c.Execution, c.Signer)
+	}
+	if d := mustLoad(t, baseEnv(), Requirements{Database: true}); d.Signer.KeyRef != "service" || d.Execution.MaxFeeStroops != 10_000_000 {
+		t.Fatalf("defaults = %q / %d", d.Signer.KeyRef, d.Execution.MaxFeeStroops)
+	}
+	for name, env := range map[string][]string{
+		"key ref that is a seed": {EnvSignerKeyRef + "=SXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"},
+		"worker id with spaces":  {EnvWorkerID + "=bad id"},
+		"fee cap too small":      {EnvMaxFeeStroops + "=1"},
+		"fee cap absurd":         {EnvMaxFeeStroops + "=999999999999"},
+	} {
+		if _, err := FromEnviron(append(baseEnv(), env...), Requirements{Database: true}); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	// The key ref error must not echo the offending value.
+	_, err := FromEnviron(append(baseEnv(), EnvSignerKeyRef+"=SXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"), Requirements{})
+	if err == nil || strings.Contains(err.Error(), "SXXXX") {
+		t.Fatalf("err = %v", err)
+	}
+}

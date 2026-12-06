@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.secret
+*.pem
+.stellar/
+identity/
+tools/
+evidence/
+docs/
+node_modules/
+target/
+bin/
+*.log

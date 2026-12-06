@@ -47,11 +47,14 @@ const (
 	EnvHTTPReadTimeout   = "CONTRACTOPS_HTTP_READ_TIMEOUT"
 	EnvHTTPWriteTimeout  = "CONTRACTOPS_HTTP_WRITE_TIMEOUT"
 	EnvShutdownTimeout   = "CONTRACTOPS_SHUTDOWN_TIMEOUT"
+	EnvAPIClientsFile    = "CONTRACTOPS_API_CLIENTS_FILE"
 
 	EnvFeeMarginPercent = "CONTRACTOPS_FEE_MARGIN_PERCENT"
 	EnvTxTTL            = "CONTRACTOPS_TX_TTL"
 	EnvConfirmDeadline  = "CONTRACTOPS_CONFIRM_DEADLINE"
 	EnvMaxSendAttempts  = "CONTRACTOPS_OPERATION_MAX_ATTEMPTS"
+	EnvMaxFeeStroops    = "CONTRACTOPS_MAX_FEE_STROOPS"
+	EnvWorkerID         = "CONTRACTOPS_WORKER_ID"
 
 	EnvRetryMaxAttempts = "CONTRACTOPS_RETRY_MAX_ATTEMPTS"
 	EnvRetryInitial     = "CONTRACTOPS_RETRY_INITIAL"
@@ -67,6 +70,7 @@ const (
 
 	EnvSignerKeyFile = "CONTRACTOPS_SIGNER_KEY_FILE"
 	EnvSignerKeyEnv  = "CONTRACTOPS_SIGNER_KEY_ENV"
+	EnvSignerKeyRef  = "CONTRACTOPS_SIGNER_KEY_REF"
 
 	EnvLogLevel  = "CONTRACTOPS_LOG_LEVEL"
 	EnvLogFormat = "CONTRACTOPS_LOG_FORMAT"
@@ -107,9 +111,10 @@ func (e *ValidationError) Unwrap() error { return ErrInvalidConfig }
 // Requirements says which optional parts a given executable needs. The API
 // process needs no signer; migrate needs only the database.
 type Requirements struct {
-	Database bool
-	Redis    bool
-	Signer   bool
+	Database   bool
+	Redis      bool
+	Signer     bool
+	APIClients bool
 }
 
 // Config is the full typed configuration.
@@ -158,6 +163,8 @@ type APIConfig struct {
 	ReadTimeout       time.Duration
 	WriteTimeout      time.Duration
 	ShutdownTimeout   time.Duration
+	// ClientsFile is the JSON file of API clients (token hashes, allowlists). It holds no raw token.
+	ClientsFile string
 }
 
 // ExecutionConfig holds transaction-building and confirmation settings.
@@ -171,6 +178,10 @@ type ExecutionConfig struct {
 	ConfirmDeadline time.Duration
 	// MaxSendAttempts bounds new-transaction attempts after a definitive tx_bad_seq.
 	MaxSendAttempts int
+	// MaxFeeStroops is the most the signer will ever sign for one transaction.
+	MaxFeeStroops int64
+	// WorkerID names this worker process in claims, events and audit. Empty = generated at start.
+	WorkerID string
 }
 
 // WithFeeMargin returns fee increased by FeeMarginPercent, rounded up. It
@@ -240,6 +251,7 @@ func Defaults() Config {
 			TxTTL:            60 * time.Second,
 			ConfirmDeadline:  90 * time.Second,
 			MaxSendAttempts:  3,
+			MaxFeeStroops:    10_000_000, // 1 XLM
 		},
 		Retry: RetryPolicy{
 			MaxAttempts: 4,
@@ -260,8 +272,10 @@ func Defaults() Config {
 }
 
 var (
-	networkShape = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
-	envNameShape = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	networkShape  = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+	envNameShape  = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+	keyRefShape   = regexp.MustCompile(`^[a-z0-9][a-z0-9_.-]{0,63}$`)
+	workerIDShape = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
 )
 
 // FromEnviron loads configuration from a list of "KEY=value" strings (the
@@ -297,12 +311,15 @@ func FromEnviron(environ []string, req Requirements) (*Config, error) {
 	cfg.API.ReadTimeout = l.dur(EnvHTTPReadTimeout, cfg.API.ReadTimeout, time.Second, 10*time.Minute)
 	cfg.API.WriteTimeout = l.dur(EnvHTTPWriteTimeout, cfg.API.WriteTimeout, time.Second, 10*time.Minute)
 	cfg.API.ShutdownTimeout = l.dur(EnvShutdownTimeout, cfg.API.ShutdownTimeout, time.Second, 5*time.Minute)
+	cfg.API.ClientsFile = l.str(EnvAPIClientsFile, "")
 
 	// --- execution
 	cfg.Execution.FeeMarginPercent = l.integer(EnvFeeMarginPercent, cfg.Execution.FeeMarginPercent, 0, 100)
 	cfg.Execution.TxTTL = l.dur(EnvTxTTL, cfg.Execution.TxTTL, 10*time.Second, 10*time.Minute)
 	cfg.Execution.ConfirmDeadline = l.dur(EnvConfirmDeadline, cfg.Execution.ConfirmDeadline, 5*time.Second, time.Hour)
 	cfg.Execution.MaxSendAttempts = l.integer(EnvMaxSendAttempts, cfg.Execution.MaxSendAttempts, 1, 10)
+	cfg.Execution.MaxFeeStroops = int64(l.integer(EnvMaxFeeStroops, int(cfg.Execution.MaxFeeStroops), 1000, 1_000_000_000))
+	cfg.Execution.WorkerID = l.str(EnvWorkerID, "")
 
 	// --- retry
 	cfg.Retry.MaxAttempts = l.integer(EnvRetryMaxAttempts, cfg.Retry.MaxAttempts, 1, 20)
@@ -322,6 +339,7 @@ func FromEnviron(environ []string, req Requirements) (*Config, error) {
 	cfg.Signer = SignerSource{
 		KeyFile: l.str(EnvSignerKeyFile, ""),
 		KeyEnv:  l.str(EnvSignerKeyEnv, ""),
+		KeyRef:  l.str(EnvSignerKeyRef, "service"),
 	}
 
 	// --- log
@@ -410,6 +428,17 @@ func (c *Config) validate(l *loader, req Requirements) {
 		l.fail(EnvSignerKeyEnv, "must be the NAME of an environment variable, not a key")
 	case !c.Signer.IsSet() && req.Signer:
 		l.fail(EnvSignerKeyFile, "a signer source is required: set "+EnvSignerKeyFile+" (preferred) or "+EnvSignerKeyEnv)
+	}
+
+	// api clients
+	if c.API.ClientsFile == "" && req.APIClients {
+		l.fail(EnvAPIClientsFile, "is required: the API refuses to start without any authorised client")
+	}
+	if c.Signer.KeyRef != "" && !keyRefShape.MatchString(c.Signer.KeyRef) {
+		l.fail(EnvSignerKeyRef, "must be a short logical name (lowercase letters, digits, '.', '_', '-'), never a key")
+	}
+	if c.Execution.WorkerID != "" && !workerIDShape.MatchString(c.Execution.WorkerID) {
+		l.fail(EnvWorkerID, "must be 1-64 characters of letters, digits, '.', '_', '-'")
 	}
 
 	// log
@@ -599,10 +628,13 @@ func (c Config) String() string {
 	w("http_read_timeout", c.API.ReadTimeout)
 	w("http_write_timeout", c.API.WriteTimeout)
 	w("shutdown_timeout", c.API.ShutdownTimeout)
+	w("api_clients_file", c.API.ClientsFile)
 	w("fee_margin_percent", c.Execution.FeeMarginPercent)
 	w("tx_ttl", c.Execution.TxTTL)
 	w("confirm_deadline", c.Execution.ConfirmDeadline)
 	w("operation_max_attempts", c.Execution.MaxSendAttempts)
+	w("max_fee_stroops", c.Execution.MaxFeeStroops)
+	w("worker_id", c.Execution.WorkerID)
 	w("retry", fmt.Sprintf("max_attempts=%d initial=%s max=%s multiplier=%g jitter=%g overall=%s",
 		c.Retry.MaxAttempts, c.Retry.Initial, c.Retry.Max, c.Retry.Multiplier, c.Retry.Jitter, c.Retry.Overall))
 	w("breaker", fmt.Sprintf("failure_threshold=%d window=%s open_timeout=%s half_open_max_calls=%d",

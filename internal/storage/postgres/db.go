@@ -34,7 +34,10 @@ type DB struct {
 	pool *pgxpool.Pool
 }
 
-var _ storage.UnitOfWork = (*DB)(nil)
+var (
+	_ storage.UnitOfWork = (*DB)(nil)
+	_ storage.Locker     = (*DB)(nil)
+)
 
 // Open connects and verifies the connection. The URL is a secret: errors from
 // here never include it.

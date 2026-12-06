@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"contractops/internal/storage"
 )
 
 // Lock is a session-level PostgreSQL advisory lock bound to one dedicated
@@ -26,7 +28,7 @@ type Lock struct {
 // TryLock tries to take the named advisory lock without blocking. It returns
 // (nil, false, nil) when another session holds it. pingEvery is how often the
 // holder checks that its connection (and so the lock) is still alive.
-func (d *DB) TryLock(ctx context.Context, name string, pingEvery time.Duration) (*Lock, bool, error) {
+func (d *DB) TryLock(ctx context.Context, name string, pingEvery time.Duration) (storage.Lease, bool, error) {
 	conn, err := d.pool.Acquire(ctx)
 	if err != nil {
 		return nil, false, mapError(err)

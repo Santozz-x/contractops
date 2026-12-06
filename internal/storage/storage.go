@@ -57,6 +57,22 @@ type AuditRepo interface {
 	Append(ctx context.Context, e AuditEvent) error
 }
 
+// Locker takes cluster-wide singleton locks (PostgreSQL advisory locks).
+type Locker interface {
+	// TryLock tries to take the named lock without blocking. It returns
+	// (nil, false, nil) when someone else holds it. pingEvery is how often the
+	// holder verifies that its lock-bearing connection is still alive.
+	TryLock(ctx context.Context, name string, pingEvery time.Duration) (Lease, bool, error)
+}
+
+// Lease is a held lock.
+type Lease interface {
+	// Lost is closed when the lock may no longer be held (connection died).
+	Lost() <-chan struct{}
+	// Release gives the lock up. Safe to call more than once.
+	Release(ctx context.Context) error
+}
+
 // Errors common to the storage layer.
 var (
 	// ErrStaleRevision is returned by DeploymentRepo.Activate on a revision mismatch.

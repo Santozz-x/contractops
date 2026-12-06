@@ -1,0 +1,229 @@
+{
+  "balance_after_v1": "1000000",
+  "balance_after_v2": "1500000",
+  "contract_id": "CBD2WDPGXV6IIE5Q3YAJTMPDCZHUUSO7QAAIGD3IXMFN3CFZ2OBIYPBS",
+  "events_v1": {
+    "events": [
+      {
+        "to": "RECEIVED",
+        "attempt": 1,
+        "reason_code": "CREATED",
+        "actor": "api:e2e",
+        "occurred_at": "2026-12-06T18:26:30.777658-03:00"
+      },
+      {
+        "from": "RECEIVED",
+        "to": "VALIDATING",
+        "attempt": 1,
+        "reason_code": "CLAIMED",
+        "actor": "executor:e2e-worker-x1",
+        "occurred_at": "2026-12-06T18:26:31.672721-03:00"
+      },
+      {
+        "from": "VALIDATING",
+        "to": "SIMULATING",
+        "attempt": 1,
+        "reason_code": "VALIDATED",
+        "actor": "executor:e2e-worker-x1",
+        "occurred_at": "2026-12-06T18:26:31.678223-03:00"
+      },
+      {
+        "from": "SIMULATING",
+        "to": "SIGNING",
+        "attempt": 1,
+        "reason_code": "ASSEMBLED",
+        "actor": "executor:e2e-worker-x1",
+        "occurred_at": "2026-12-06T18:26:32.061648-03:00"
+      },
+      {
+        "from": "SIGNING",
+        "to": "SUBMITTED",
+        "attempt": 1,
+        "reason_code": "SIGNED",
+        "actor": "executor:e2e-worker-x1",
+        "occurred_at": "2026-12-06T18:26:32.070339-03:00"
+      },
+      {
+        "from": "SUBMITTED",
+        "to": "CONFIRMED",
+        "attempt": 1,
+        "reason_code": "ON_CHAIN_SUCCESS",
+        "actor": "reconciler:e2e-worker",
+        "occurred_at": "2026-12-06T18:26:36.042013-03:00"
+      }
+    ],
+    "operation_id": "04df32da-5cf8-42cd-9d1e-1d274cf338c6"
+  },
+  "events_v2": {
+    "events": [
+      {
+        "to": "RECEIVED",
+        "attempt": 1,
+        "reason_code": "CREATED",
+        "actor": "api:e2e",
+        "occurred_at": "2026-12-06T18:26:48.677046-03:00"
+      },
+      {
+        "from": "RECEIVED",
+        "to": "VALIDATING",
+        "attempt": 1,
+        "reason_code": "CLAIMED",
+        "actor": "executor:e2e-worker-x2",
+        "occurred_at": "2026-12-06T18:26:48.698729-03:00"
+      },
+      {
+        "from": "VALIDATING",
+        "to": "SIMULATING",
+        "attempt": 1,
+        "reason_code": "VALIDATED",
+        "actor": "executor:e2e-worker-x2",
+        "occurred_at": "2026-12-06T18:26:48.701884-03:00"
+      },
+      {
+        "from": "SIMULATING",
+        "to": "SIGNING",
+        "attempt": 1,
+        "reason_code": "ASSEMBLED",
+        "actor": "executor:e2e-worker-x2",
+        "occurred_at": "2026-12-06T18:26:49.079078-03:00"
+      },
+      {
+        "from": "SIGNING",
+        "to": "SUBMITTED",
+        "attempt": 1,
+        "reason_code": "SIGNED",
+        "actor": "executor:e2e-worker-x2",
+        "occurred_at": "2026-12-06T18:26:49.084952-03:00"
+      },
+      {
+        "from": "SUBMITTED",
+        "to": "CONFIRMED",
+        "attempt": 1,
+        "reason_code": "ON_CHAIN_SUCCESS",
+        "actor": "reconciler:e2e-worker",
+        "occurred_at": "2026-12-06T18:26:56.638348-03:00"
+      }
+    ],
+    "operation_id": "7c650694-876f-4639-ae8e-be0121fb4224"
+  },
+  "network": "testnet",
+  "operation_v1": {
+    "args": [
+      {
+        "type": "address",
+        "value": "GBYAORSPDFAYBJC4HIQOUAUF34JPCEEWCG7TO4EFYJTQYUVSPJTO67QI"
+      },
+      {
+        "type": "i128",
+        "value": "1000000"
+      }
+    ],
+    "attempt": 1,
+    "completed_at": "2026-12-06T18:26:36.042013-03:00",
+    "contract": "payment_vault",
+    "created_at": "2026-12-06T18:26:30.777658-03:00",
+    "id": "04df32da-5cf8-42cd-9d1e-1d274cf338c6",
+    "links": {
+      "events": "/api/v1/operations/04df32da-5cf8-42cd-9d1e-1d274cf338c6/events",
+      "self": "/api/v1/operations/04df32da-5cf8-42cd-9d1e-1d274cf338c6"
+    },
+    "method": "deposit",
+    "network": "testnet",
+    "pinned": {
+      "contract_id": "CBD2WDPGXV6IIE5Q3YAJTMPDCZHUUSO7QAAIGD3IXMFN3CFZ2OBIYPBS",
+      "deployment_id": "6b2b16dd-fd37-40d6-a786-c10d061122dd",
+      "wasm_hash": "3299ff3f16f43873313e8ba7daa0423817b2d66f046a22ae68eebfffba8c3469"
+    },
+    "result_xdr": "AAAAAAACGiAAAAAAAAAAAQAAAAAAAAAYAAAAAE6P3ulwoYPcqq5LBzNkt5Whwsm2JbpYCWFqNxrLtmbzAAAAAA==",
+    "state": "CONFIRMED",
+    "terminal": true,
+    "transaction": {
+      "hash": "d24735d16e73ae7e3019e7e85bad9454423220cda634ab59183de6d2188737ae",
+      "last_sent_at": "2026-12-06T18:26:32.245987-03:00",
+      "max_time": 1796592451,
+      "send_count": 1,
+      "send_outcome": "ACCEPTED",
+      "sequence": 26252768553467908,
+      "source_account": "GBYAORSPDFAYBJC4HIQOUAUF34JPCEEWCG7TO4EFYJTQYUVSPJTO67QI"
+    },
+    "updated_at": "2026-12-06T18:26:36.042013-03:00"
+  },
+  "operation_v2": {
+    "args": [
+      {
+        "type": "address",
+        "value": "GBYAORSPDFAYBJC4HIQOUAUF34JPCEEWCG7TO4EFYJTQYUVSPJTO67QI"
+      },
+      {
+        "type": "i128",
+        "value": "500000"
+      }
+    ],
+    "attempt": 1,
+    "completed_at": "2026-12-06T18:26:56.638348-03:00",
+    "contract": "payment_vault",
+    "created_at": "2026-12-06T18:26:48.677046-03:00",
+    "id": "7c650694-876f-4639-ae8e-be0121fb4224",
+    "links": {
+      "events": "/api/v1/operations/7c650694-876f-4639-ae8e-be0121fb4224/events",
+      "self": "/api/v1/operations/7c650694-876f-4639-ae8e-be0121fb4224"
+    },
+    "method": "deposit",
+    "network": "testnet",
+    "pinned": {
+      "contract_id": "CBD2WDPGXV6IIE5Q3YAJTMPDCZHUUSO7QAAIGD3IXMFN3CFZ2OBIYPBS",
+      "deployment_id": "c3912edf-be3e-43d4-be32-4e6e6c5466a3",
+      "wasm_hash": "07b53bef0b81aabb9eb6adf186acc069851825798ac54252f1346c35313c54d7"
+    },
+    "result_xdr": "AAAAAAAAEIcAAAAAAAAAAQAAAAAAAAAYAAAAAHReKxxOWX8zNQGvx6O1hfjKCJgVZgGPoEHMLbXNTSubAAAAAA==",
+    "state": "CONFIRMED",
+    "terminal": true,
+    "transaction": {
+      "hash": "ac6e92802022e53181ccd005bae3d45c27b0feb13504901ed4a6b8b1b1603212",
+      "last_sent_at": "2026-12-06T18:26:49.258602-03:00",
+      "max_time": 1796592468,
+      "send_count": 1,
+      "send_outcome": "ACCEPTED",
+      "sequence": 26252768553467908,
+      "source_account": "GBYAORSPDFAYBJC4HIQOUAUF34JPCEEWCG7TO4EFYJTQYUVSPJTO67QI"
+    },
+    "updated_at": "2026-12-06T18:26:56.638348-03:00"
+  },
+  "v1_wasm_hash": "3299ff3f16f43873313e8ba7daa0423817b2d66f046a22ae68eebfffba8c3469",
+  "v2_wasm_hash": "07b53bef0b81aabb9eb6adf186acc069851825798ac54252f1346c35313c54d7",
+  "versions": {
+    "contract": "payment_vault",
+    "versions": [
+      {
+        "id": "c3912edf-be3e-43d4-be32-4e6e6c5466a3",
+        "name": "payment_vault",
+        "network": "testnet",
+        "contract_id": "CBD2WDPGXV6IIE5Q3YAJTMPDCZHUUSO7QAAIGD3IXMFN3CFZ2OBIYPBS",
+        "wasm_hash": "07b53bef0b81aabb9eb6adf186acc069851825798ac54252f1346c35313c54d7",
+        "generation": 2,
+        "change": "IN_PLACE",
+        "state_continuity": true,
+        "status": "ACTIVE",
+        "artifact_hash": "5cf0504a59e8df1c23e98c9894e2fbdcde1a1981758b036412da75a47e811b5a",
+        "verified_ledger": 6113751,
+        "activated_at": "2026-12-06T18:26:47.848782-03:00"
+      },
+      {
+        "id": "6b2b16dd-fd37-40d6-a786-c10d061122dd",
+        "name": "payment_vault",
+        "network": "testnet",
+        "contract_id": "CBD2WDPGXV6IIE5Q3YAJTMPDCZHUUSO7QAAIGD3IXMFN3CFZ2OBIYPBS",
+        "wasm_hash": "3299ff3f16f43873313e8ba7daa0423817b2d66f046a22ae68eebfffba8c3469",
+        "generation": 1,
+        "change": "INITIAL",
+        "state_continuity": false,
+        "status": "SUPERSEDED",
+        "artifact_hash": "2d02da940cbac3208095f178b330152ce48f91717ce3c1518bab5b3315fcd1ad",
+        "verified_ledger": 6113748,
+        "activated_at": "2026-12-06T18:26:29.311158-03:00",
+        "superseded_at": "2026-12-06T18:26:47.848782-03:00"
+      }
+    ]
+  },
+  "worker_pid_unchanged": true
+}

@@ -67,3 +67,15 @@ Entries are appended as they happen. Date format: YYYY-MM-DD.
 - **Impact:** A consumer that compares only the exact previous state with the entry's `upgradeType` rejects a legitimate redeploy. The first version of our history cross-check did exactly that and failed the replay of the real captures.
 - **Resolution:** The watcher compares the **latest** history entry for the instance (ordered by `supersededAt`), not the entry for the exact observed state, and treats history as advisory (on-chain contract id and wasm hash decide). Covered by `TestHistoryWithUnobservedIntermediateStatesIsAccepted` and `TestReplayRealCapturesAgainstPostgres`.
 - **Meaning of `upgradeType`:** it describes how the recorded state **ended**: `in-place` = the instance was upgraded, `new-contract` = the instance was abandoned for a new one.
+
+## F-09 — `ctg deploy` publishes the WASM already on disk, not the configured version (2026-12-06)
+
+- **Context:** Switching between the V1 and V2 builds of one crate with `CONTRACTOPS_VAULT_VERSION`.
+- **Observed:** After a V2 build, `ctg deploy payment_vault --force --upgrade` (config selecting V1) deployed the V2 WASM (hash `07b53bef…`). `deploy` does not rebuild; `upgrade` does (unless `--no-build`).
+- **Impact:** A "fresh V1" instance silently ran V2 code. We found it only because the test compared the artifact's WASM hash with the known V1 hash.
+- **Resolution:** Run `ctg build` with the intended version first, and assert the hash. Consider `ctg deploy` building by default or warning when the on-disk WASM does not match the configured features.
+
+## F-10 — Stellar CLI 30 ignores the project-local `.stellar` directory (2026-12-06)
+
+- **Observed:** `A local config was found at ".stellar" but is no longer read`; `ctg deploy` then fails with `invalid signing key or identity name` for identities stored there.
+- **Resolution:** Point `XDG_CONFIG_HOME` at a directory whose `stellar` entry is a symlink to the project's `.stellar` (no change to the user's global config), or `stellar config migrate`.

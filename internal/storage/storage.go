@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"contractops/internal/contracts/registry"
+	"contractops/internal/resilience/idempotency"
 )
 
 // UnitOfWork runs several repository calls in one database transaction.
@@ -27,6 +28,7 @@ type Repos interface {
 	Deployments() DeploymentRepo
 	Leases() AccountLeaseRepo
 	Audit() AuditRepo
+	Idempotency() idempotency.Store
 }
 
 // DeploymentRepo persists registry deployments.

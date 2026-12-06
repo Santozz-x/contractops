@@ -1,0 +1,38 @@
+{
+  "networks": {
+    "testnet": {
+      "contracts": {
+        "payment_vault": {
+          "contractId": "CBA2XC7WXQGQSUKZEBTSIIKGABE54KEDP2HMP4SJJQ736YTI6XC2QMC2",
+          "dependencies": [],
+          "deployedAt": "2026-12-06T11:30:00Z",
+          "history": [
+            {
+              "contractId": "CD5IKLG6COQEJIZOXQFI52YBQHBEE3FPGIK6LF7JMU4P5O2XLUH3NT75",
+              "deployedAt": "2026-12-06T10:00:00Z",
+              "reason": "force-redeploy",
+              "supersededAt": "2026-12-06T11:30:00Z",
+              "upgradeType": "new-contract",
+              "wasmHash": "db993090ed704a01cc46ffbb18b34b8fcc66e8ecd1ad1c51c3c54a860cc9a522"
+            }
+          ],
+          "metadata": {},
+          "resolvedDeployArgs": {
+            "admin": "deployer",
+            "fee_bps": 30,
+            "paused": false
+          },
+          "sourcePath": "contracts/payment_vault",
+          "upgradeStrategy": "redeploy",
+          "wasmHash": "89180a6f1600ff55fc418c42c3360e207d01ece6d2cf1c31d92008199d072525",
+          "wasmPath": "target/wasm32v1-none/release/payment_vault.wasm"
+        }
+      },
+      "dependencyGraph": {
+        "payment_vault": []
+      }
+    }
+  },
+  "project": "contractops-demo",
+  "version": 2
+}

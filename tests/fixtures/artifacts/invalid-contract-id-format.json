@@ -1,0 +1,26 @@
+{
+  "networks": {
+    "testnet": {
+      "contracts": {
+        "payment_vault": {
+          "contractId": "GCDMICO4BFSLFDLM3PXQSG5VPO7AGLPGIYF37PITGDCVXMCZKVGACKFQ",
+          "dependencies": [],
+          "deployedAt": "2026-12-06T10:00:00Z",
+          "resolvedDeployArgs": {
+            "admin": "deployer",
+            "fee_bps": 30,
+            "paused": false
+          },
+          "sourcePath": "contracts/payment_vault",
+          "wasmHash": "db993090ed704a01cc46ffbb18b34b8fcc66e8ecd1ad1c51c3c54a860cc9a522",
+          "wasmPath": "target/wasm32v1-none/release/payment_vault.wasm"
+        }
+      },
+      "dependencyGraph": {
+        "payment_vault": []
+      }
+    }
+  },
+  "project": "contractops-demo",
+  "version": 2
+}

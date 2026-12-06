@@ -1,0 +1,16 @@
+{
+  "networks": {
+    "testnet": {
+      "contracts": {
+        "payment_vault": {
+          "contractId": "CD5IKLG6COQEJIZOXQFI52YBQHBEE3FPGIK6LF7JMU4P5O2XLUH3NT75",
+          "dependencies": [],
+          "deployedAt": "2026-12-06T10:00:00Z",
+          "resolvedDeployArgs": {
+            "admin": "deployer",
+            "fee_bps": 30,
+            "paused": false
+          },
+          "sourcePath": "contracts/payment_vault",
+          "upgradeStrategy": "in-place",
+          "wasmHash": "db993090ed704a01cc46

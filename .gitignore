@@ -1,0 +1,25 @@
+# secrets — never commit
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.secret
+*.pem
+.stellar/
+identity/
+
+# build output
+/bin/
+/tools/bin/
+target/
+node_modules/
+dist/
+*.wasm
+!tests/fixtures/**/*.wasm
+
+# local runtime state
+*.log
+coverage.out
+.DS_Store
+/tools/dl/

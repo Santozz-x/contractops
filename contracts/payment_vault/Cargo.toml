@@ -1,0 +1,37 @@
+[package]
+name = "payment_vault"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "ContractOps demo vault. Default features build V1; `--features v2` builds V2."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[features]
+# V1 is the default build. V2 is selected with `--features v2` (Caatinga: `buildFeatures: ["v2"]`).
+v2 = []
+
+[dependencies]
+soroban-sdk = "30.0.0"
+
+[dev-dependencies]
+soroban-sdk = { version = "30.0.0", features = ["testutils"] }
+
+# Keep this crate its own workspace root so a future parent workspace cannot change its build.
+[workspace]
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
+
+[profile.release-with-logs]
+inherits = "release"
+debug-assertions = true

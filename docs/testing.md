@@ -44,7 +44,7 @@ Scenarios covered, and where:
 
 * Failure injection against the real testnet (it was only exercised against the fake node).
 * Load or soak behaviour; no benchmark was run.
-* Docker image builds and the compose stack up (the compose file is validated with `docker compose config` only).
+* Docker builds are not part of the automated suite; the stack was brought up by hand once (`evidence/03-docker-stack.md`).
 * Restore-footprint (archived ledger entry) handling: such a simulation fails the operation; no maintenance operation exists (X-06).
 
 ## Bugs the tests found in our own code (kept for the record)

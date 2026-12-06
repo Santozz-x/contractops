@@ -23,7 +23,7 @@ Scope: testnet only. This document says what is enforced (and by which test), an
 | Tokens compared in constant time; failed-auth rate limit per IP; per-client token bucket | `api` middleware | `TestAuthentication`, rate-limit tests |
 | No secret in logs, errors, events, audit | logger redacts by key name and by value shape (seeds, `ctk_` tokens, `Bearer`, DB/Redis URLs); error messages never echo arguments | `observability` tests, `TestTokensNeverAppearInLogsOrResponses`, `TestNoSecretsInOperationsEventsOrAudit`, and a leak scan in the cmd, integration and e2e tests |
 | Config refuses secrets as plain variables (`CONTRACTOPS_SIGNER_SECRET` and similar) and mainnet | `internal/config` | config tests |
-| Docker: distroless, non-root, read-only filesystem, no capabilities, no new privileges; Postgres/Redis not published | `Dockerfile`, `docker-compose.yml` | `docker compose config` validated; images not built in CI here |
+| Docker: distroless, non-root, read-only filesystem, no capabilities, no new privileges; Postgres/Redis not published | `Dockerfile`, `docker-compose.yml` | images built and the stack run on 2026-12-06 (`evidence/03-docker-stack.md`): api runs as uid 1000, read-only root, `cap_drop ALL`, no secret in container logs |
 | Audit trail append-only | SQL triggers (CO004) | storage tests |
 | Idempotency and transaction safety (no duplicate on-chain effect) | state machine, SQL triggers, write-once columns | executor, reconciler, integration tests |
 
@@ -40,7 +40,7 @@ Scope: testnet only. This document says what is enforced (and by which test), an
 5. **Clients file is read at start-up.** Revoking a token means editing the file and restarting the API.
 6. **Dependencies.** Caatinga CLI 3.14.1 pulls a `tar` version with two high npm advisories (R-16); it is a dev-time tool and is not in any image.
    `govulncheck` was not run in this environment.
-7. **Docker images were not built or scanned here** (only the compose file was validated). Treat the Dockerfile as unproven until `docker compose build` has run.
+7. **Docker images were built and run but not vulnerability-scanned** (no scanner was run). Base images are `golang:1.26`, `distroless/static-debian12:nonroot`, `postgres:16-alpine`, `redis:7-alpine`, all unpinned by digest.
 
 ## Reporting
 

@@ -22,7 +22,7 @@ Probability / Impact: L = low, M = medium, H = high. State: OPEN, MITIGATING, CL
 | R-16 | Caatinga CLI 3.14.1 pulls a vulnerable `tar` (npm audit: 2 high) | M | L | Dev-time tool only, never in the backend image; pinned project-local; recorded in `caatinga-friction.md` | Lead | OPEN |
 | R-17 | Backend signer key is the same testnet identity as a Stellar CLI identity (ADR 0004 says keep them apart) | H | L (testnet) | Documented in `security.md`; separate keys before any real use | Security | ACCEPTED (testnet) |
 | R-18 | `ctg deploy` publishes the WASM on disk, not the configured version (friction F-09) | M | M | `ctg build` first and assert the WASM hash; the e2e test does both | Lead | CLOSED (in tests) |
-| R-19 | Docker images never built in this environment | M | M | Compose file validated only; build and `compose up` before the demo | Lead | OPEN |
+| R-19 | Docker images never built in this environment | M | M | Built and run on 2026-12-06: migrate applied, api healthy, worker started, one real operation confirmed (`evidence/03-docker-stack.md`) | Lead | CLOSED |
 | R-20 | Failure injection never run against the real testnet | M | L | Fake RPC covers hang/drop/process-then-drop/500/TRY_AGAIN_LATER; real network is exercised only on the happy path | Resilience | ACCEPTED |
 
 Status key: MITIGATED = control built and tested; residual risk remains (see `security.md` and `testing.md`). Updated 2026-12-06 after T-005.

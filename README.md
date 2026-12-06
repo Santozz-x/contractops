@@ -50,7 +50,7 @@ CONTRACTOPS_E2E_TESTNET=1 CONTRACTOPS_E2E_EVIDENCE_DIR=$PWD/evidence go test ./t
 
 ## Run the stack
 
-See [docs/deployment.md](docs/deployment.md): `docker compose up -d --build` after creating the three secret files.
+See [docs/deployment.md](docs/deployment.md): `docker compose up -d --build` after creating the secret files (verified once on 2026-12-06, see [evidence/03](evidence/03-docker-stack.md)).
 Environment variables are documented in [.env.example](.env.example). Binaries: `cmd/api`, `cmd/worker`,
 `cmd/migrate`, `cmd/token` (creates API tokens; only their SHA-256 is stored).
 

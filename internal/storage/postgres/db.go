@@ -19,6 +19,21 @@ type querier interface {
 	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	// Begin starts a transaction (pool) or a savepoint (already inside one).
+	Begin(ctx context.Context) (pgx.Tx, error)
+}
+
+// inTx runs fn atomically. Inside WithTx it uses a savepoint, so it composes.
+func inTx(ctx context.Context, q querier, fn func(tx pgx.Tx) error) error {
+	tx, err := q.Begin(ctx)
+	if err != nil {
+		return mapError(err)
+	}
+	if err := fn(tx); err != nil {
+		_ = tx.Rollback(context.WithoutCancel(ctx))
+		return err
+	}
+	return mapError(tx.Commit(ctx))
 }
 
 // Options tunes the connection pool.
@@ -113,6 +128,8 @@ type repos struct{ q querier }
 
 func newRepos(q querier) *repos { return &repos{q: q} }
 
+func (r *repos) Operations() storage.OperationRepo   { return &operationRepo{q: r.q} }
+func (r *repos) Leases() storage.AccountLeaseRepo    { return &leaseRepo{q: r.q} }
 func (r *repos) Deployments() storage.DeploymentRepo { return &deploymentRepo{q: r.q} }
 func (r *repos) Audit() storage.AuditRepo            { return &auditRepo{q: r.q} }
 

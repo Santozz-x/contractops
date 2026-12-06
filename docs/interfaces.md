@@ -508,12 +508,40 @@ EXPIRED rule (all must hold, otherwise `VerdictPending`):
 ```go
 package execution
 type Executor interface {
-    // Step advances one operation by exactly one state transition (or leaves it unchanged), persisting
-    // each transition atomically. Safe to call repeatedly and concurrently on the same operation:
-    // the storage CAS decides the winner. Used by the worker loop.
-    Step(ctx context.Context, operationID string) error
+    // RunOnce claims one runnable operation (FOR UPDATE SKIP LOCKED + claim lease) and drives it until
+    // it must wait, is handed to the reconciler, or is terminal. Reports whether something was claimed.
+    RunOnce(ctx context.Context) (bool, error)
+    Run(ctx context.Context) error // loops RunOnce until ctx is done
 }
 ```
+
+**Deviation from the first draft (`Step(ctx, operationID)`)**, implemented in `internal/execution/executor`:
+
+1. The unit of work is a *claimed* operation, not an id. Recovery depends on knowing who owns the claim:
+   a worker that finds `SIGNING`, or `SUBMITTED` with no recorded send outcome, can only be looking at the
+   leftovers of a dead worker (live ones hold the claim), and a bare `Step(id)` could not tell the two apart.
+2. One call may perform several transitions. `SIMULATING -> SIGNING -> SUBMITTED` happens in a single call because
+   the assembled transaction exists only in memory until the `SUBMITTED` commit (the schema's CHECK forbids a
+   `tx_hash` in any state before `SUBMITTED`; persisting an unsent hash earlier would break rule 9.2.1).
+   Each transition is still its own CAS with its own `operation_events` row.
+3. Waiting is a claim lease, not a timer: after a transient error or `TRY_AGAIN_LATER` the executor extends
+   its own claim by the back-off, so `ClaimNext` skips the row until then and a restart loses nothing.
+4. The executor claims operations whose current attempt has send outcome `""`, `TRY_AGAIN_LATER`, `REJECTED`
+   or `AMBIGUOUS`. `ACCEPTED` and `DUPLICATE` belong to the reconciler, as does `PENDING_RECONCILIATION`.
+
+Recovery table (what a new owner does with what it finds):
+
+| Found | Action | Why |
+| --- | --- | --- |
+| RECEIVED / VALIDATING / SIMULATING | redo the step | nothing left the system; the account lease is re-acquired by the same holder |
+| SIGNING | `FAILED(SIGNING_INTERRUPTED)` | nothing was sent; the signed bytes were never persisted |
+| SUBMITTED, outcome `""`, not committed by this call | `PENDING_RECONCILIATION(SEND_STATE_UNKNOWN)` | may or may not have reached the node; never send blind |
+| SUBMITTED, outcome `AMBIGUOUS` | `PENDING_RECONCILIATION` | rule 9.2.2 |
+| SUBMITTED, outcome `TRY_AGAIN_LATER` | re-send the stored envelope (budget `MaxResend`, before `max_time`) | rule 9.2.3 |
+| SUBMITTED, outcome `REJECTED` | bad sequence and `attempt < MaxAttempts`: `SIMULATING`; else `FAILED(SEND_REJECTED)` | rule 9.2.4 |
+
+The reconciler does not renew the account lease: a lease whose holder is `SUBMITTED` or `PENDING_RECONCILIATION`
+is never taken over, whatever its expiry, so renewal would change nothing. Terminal transitions release it.
 
 ---
 

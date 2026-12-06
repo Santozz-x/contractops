@@ -23,7 +23,9 @@ type UnitOfWork interface {
 
 // Repos groups the repositories. Handles obtained inside WithTx share the transaction.
 type Repos interface {
+	Operations() OperationRepo
 	Deployments() DeploymentRepo
+	Leases() AccountLeaseRepo
 	Audit() AuditRepo
 }
 

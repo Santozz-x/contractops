@@ -17,6 +17,7 @@ import (
 	"contractops/internal/clock"
 	"contractops/internal/contracts/registry"
 	"contractops/internal/execution"
+	"contractops/internal/execution/args"
 	"contractops/internal/execution/builder"
 	"contractops/internal/execution/simulator"
 	"contractops/internal/testutil/fakerpc"
@@ -35,7 +36,7 @@ func setup(t *testing.T) (*fakerpc.Server, *simulator.RPCSimulator, builder.Unsi
 	client := rpcclient.NewClient(srv.URL, &http.Client{Timeout: 300 * time.Millisecond})
 	sim := simulator.New(client, simulator.Config{Passphrase: network.TestNetworkPassphrase, FeeMargin: margin15})
 	b := builder.NewTxBuilder(builder.Config{TTL: time.Minute}, clock.NewFake(time.Unix(1_800_000_000, 0)))
-	args, err := builder.ParseArgs([]byte(`[{"type":"address","value":"` + src + `"},{"type":"i128","value":"1000000"}]`))
+	args, err := args.ParseArgs([]byte(`[{"type":"address","value":"` + src + `"},{"type":"i128","value":"1000000"}]`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +61,7 @@ func parseTx(t *testing.T, env string) *txnbuild.Transaction {
 
 func TestAssemblyAddsFootprintAuthAndFee(t *testing.T) {
 	srv, sim, u := setup(t)
-	contractAddr, _ := builder.ParseAddress(contract)
+	contractAddr, _ := args.ParseAddress(contract)
 	srv.Simulate = func(string) protocol.SimulateTransactionResponse {
 		r := fakerpc.DefaultSimulation(4321)
 		auth := []string{fakerpc.SourceAccountAuth(contractAddr, "deposit")}
@@ -121,7 +122,7 @@ func TestMinResourceFeeWinsWhenHigherThanTheSimulatedFee(t *testing.T) {
 
 func TestSimulationErrorsAreClassified(t *testing.T) {
 	srv, sim, u := setup(t)
-	contractAddr, _ := builder.ParseAddress(contract)
+	contractAddr, _ := args.ParseAddress(contract)
 
 	srv.Simulate = func(string) protocol.SimulateTransactionResponse {
 		return protocol.SimulateTransactionResponse{Error: "HostError: Error(Contract, #3)\n" + strings.Repeat("x", 2000)}
@@ -142,7 +143,7 @@ func TestSimulationErrorsAreClassified(t *testing.T) {
 
 	srv.Simulate = func(string) protocol.SimulateTransactionResponse {
 		r := fakerpc.DefaultSimulation(1)
-		signer, _ := builder.ParseAddress(src)
+		signer, _ := args.ParseAddress(src)
 		e := xdr.SorobanAuthorizationEntry{
 			Credentials: xdr.SorobanCredentials{Type: xdr.SorobanCredentialsTypeSorobanCredentialsAddress,
 				Address: &xdr.SorobanAddressCredentials{Address: signer, Nonce: 1, SignatureExpirationLedger: 2,

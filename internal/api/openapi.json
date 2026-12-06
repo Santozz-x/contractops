@@ -1,0 +1,1253 @@
+{
+ "openapi": "3.0.3",
+ "info": {
+  "title": "ContractOps - Soroban Agent Gateway",
+  "version": "1.0.0",
+  "description": "Create and follow on-chain operations against registered Soroban contracts. Contracts are addressed by logical name; the gateway resolves the active deployment, pins it to the operation, signs with a server-side key and reconciles the result. Testnet only. Errors always use the Error envelope. Every request returns X-Correlation-Id."
+ },
+ "servers": [
+  {
+   "url": "http://127.0.0.1:8080"
+  }
+ ],
+ "tags": [
+  {
+   "name": "operations"
+  },
+  {
+   "name": "contracts"
+  },
+  {
+   "name": "system"
+  }
+ ],
+ "paths": {
+  "/api/v1/health": {
+   "get": {
+    "summary": "Liveness and readiness",
+    "description": "Public. 503 when the database is unreachable or the registry has not loaded yet.",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "Healthy",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Health"
+        }
+       }
+      }
+     },
+     "503": {
+      "description": "Degraded",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Health"
+        }
+       }
+      }
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/v1/openapi.json": {
+   "get": {
+    "summary": "This document",
+    "description": "Public.",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "OpenAPI 3 document"
+     }
+    },
+    "security": []
+   }
+  },
+  "/api/v1/contracts": {
+   "get": {
+    "summary": "List active contracts",
+    "description": "One entry per logical contract on this deployment's network, with the methods the caller may invoke.",
+    "tags": [
+     "contracts"
+    ],
+    "responses": {
+     "200": {
+      "description": "Contracts",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "contracts": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Contract"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/v1/contracts/{name}": {
+   "get": {
+    "summary": "Get one contract",
+    "description": "The active deployment behind a logical name.",
+    "tags": [
+     "contracts"
+    ],
+    "responses": {
+     "200": {
+      "description": "Contract",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Contract"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown contract",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "description": "Logical contract name",
+      "schema": {
+       "type": "string",
+       "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/contracts/{name}/versions": {
+   "get": {
+    "summary": "Deployment history of a contract",
+    "description": "Every deployment the registry has activated for this name, newest first. State continuity tells whether storage carried over from the previous one.",
+    "tags": [
+     "contracts"
+    ],
+    "responses": {
+     "200": {
+      "description": "Versions",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "contract": {
+           "type": "string"
+          },
+          "versions": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Deployment"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown contract",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "name",
+      "in": "path",
+      "required": true,
+      "description": "Logical contract name",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations": {
+   "post": {
+    "summary": "Create an operation",
+    "description": "Creates a RECEIVED operation and returns 202. Idempotent: the same Idempotency-Key with the same request returns the original operation (200, Idempotent-Replayed: true); the same key with a different request is 422 idempotency_key_reused. The signing key is chosen by the server from the caller's client entry, never by the request.",
+    "tags": [
+     "operations"
+    ],
+    "responses": {
+     "202": {
+      "description": "Accepted",
+      "headers": {
+       "Location": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Operation"
+        }
+       }
+      }
+     },
+     "200": {
+      "description": "Replay of an earlier identical request",
+      "headers": {
+       "Idempotent-Replayed": {
+        "schema": {
+         "type": "string",
+         "enum": [
+          "true"
+         ]
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Operation"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Missing/invalid Idempotency-Key or malformed JSON",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "403": {
+      "description": "The client may not call that method",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown contract",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "413": {
+      "description": "Body larger than 64 KiB",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "415": {
+      "description": "Content-Type is not application/json",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Invalid arguments, unsupported network or reused idempotency key",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "Idempotency-Key",
+      "in": "header",
+      "required": true,
+      "description": "1-128 characters: letters, digits, . _ : -",
+      "schema": {
+       "type": "string",
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CreateOperation"
+       }
+      }
+     }
+    }
+   },
+   "get": {
+    "summary": "List your operations",
+    "description": "Newest first. Only the caller's operations are ever returned.",
+    "tags": [
+     "operations"
+    ],
+    "responses": {
+     "200": {
+      "description": "Operations",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "operations": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Operation"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Invalid query",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "limit",
+      "in": "query",
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "default": 20
+      }
+     },
+     {
+      "name": "state",
+      "in": "query",
+      "description": "Comma-separated states",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/{id}": {
+   "get": {
+    "summary": "Get an operation",
+    "description": "Poll until terminal is true. Operations of other clients are reported as not found.",
+    "tags": [
+     "operations"
+    ],
+    "responses": {
+     "200": {
+      "description": "Operation",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Operation"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown operation",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "Operation id (UUID)",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/operations/{id}/events": {
+   "get": {
+    "summary": "State transitions of an operation",
+    "description": "The audit trail of how the operation moved, oldest first.",
+    "tags": [
+     "operations"
+    ],
+    "responses": {
+     "200": {
+      "description": "Events",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "operation_id": {
+           "type": "string"
+          },
+          "events": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Event"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown operation",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "description": "Operation id (UUID)",
+      "schema": {
+       "type": "string"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/transactions/{hash}": {
+   "get": {
+    "summary": "Find the operation behind a transaction hash",
+    "description": "Matches any attempt of any of the caller's operations. current_attempt is false for a transaction that was replaced after a bad sequence.",
+    "tags": [
+     "operations"
+    ],
+    "responses": {
+     "200": {
+      "description": "Transaction",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "hash": {
+           "type": "string"
+          },
+          "attempt": {
+           "type": "integer"
+          },
+          "current_attempt": {
+           "type": "boolean"
+          },
+          "operation": {
+           "$ref": "#/components/schemas/Operation"
+          }
+         }
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "Unknown transaction",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "hash",
+      "in": "path",
+      "required": true,
+      "description": "Transaction hash, 64 hex characters",
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9a-fA-F]{64}$"
+      }
+     }
+    ]
+   }
+  },
+  "/api/v1/system/deployments": {
+   "get": {
+    "summary": "Active deployments and registry revision",
+    "description": "What the registry resolves right now.",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "Deployments",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "revision": {
+           "type": "integer"
+          },
+          "network": {
+           "type": "string"
+          },
+          "deployments": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Deployment"
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  },
+  "/api/v1/system/status": {
+   "get": {
+    "summary": "Operations in flight (administrative clients)",
+    "description": "Counts per state and a flag when something waits too long for reconciliation.",
+    "tags": [
+     "system"
+    ],
+    "responses": {
+     "200": {
+      "description": "Status"
+     },
+     "403": {
+      "description": "Not an administrative client",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "401": {
+      "description": "Missing or invalid bearer token",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     },
+     "429": {
+      "description": "Rate limit exceeded",
+      "headers": {
+       "Retry-After": {
+        "schema": {
+         "type": "integer"
+        }
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "bearerAuth": []
+     }
+    ]
+   }
+  }
+ },
+ "components": {
+  "securitySchemes": {
+   "bearerAuth": {
+    "type": "http",
+    "scheme": "bearer",
+    "description": "Token issued by the operator; only its SHA-256 is stored server side."
+   }
+  },
+  "schemas": {
+   "Error": {
+    "type": "object",
+    "required": [
+     "error"
+    ],
+    "properties": {
+     "error": {
+      "type": "object",
+      "required": [
+       "code",
+       "message",
+       "correlation_id"
+      ],
+      "properties": {
+       "code": {
+        "type": "string"
+       },
+       "message": {
+        "type": "string"
+       },
+       "correlation_id": {
+        "type": "string"
+       },
+       "details": {}
+      }
+     }
+    }
+   },
+   "Health": {
+    "type": "object",
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "ok",
+       "degraded"
+      ]
+     },
+     "database": {
+      "type": "string"
+     },
+     "registry": {
+      "type": "object",
+      "properties": {
+       "loaded": {
+        "type": "boolean"
+       },
+       "revision": {
+        "type": "integer"
+       }
+      }
+     },
+     "network": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string"
+     }
+    }
+   },
+   "Deployment": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "network": {
+      "type": "string"
+     },
+     "contract_id": {
+      "type": "string"
+     },
+     "wasm_hash": {
+      "type": "string"
+     },
+     "generation": {
+      "type": "integer"
+     },
+     "change": {
+      "type": "string",
+      "enum": [
+       "INITIAL",
+       "IN_PLACE",
+       "NEW_INSTANCE"
+      ]
+     },
+     "state_continuity": {
+      "type": "boolean"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "ACTIVE",
+       "SUPERSEDED"
+      ]
+     },
+     "artifact_hash": {
+      "type": "string"
+     },
+     "verified_ledger": {
+      "type": "integer"
+     },
+     "activated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "superseded_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "Contract": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/Deployment"
+     },
+     {
+      "type": "object",
+      "properties": {
+       "allowed_methods": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    ]
+   },
+   "CreateOperation": {
+    "type": "object",
+    "required": [
+     "contract",
+     "method"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "network": {
+      "type": "string",
+      "description": "Optional; must equal the network this deployment serves."
+     },
+     "contract": {
+      "type": "string"
+     },
+     "method": {
+      "type": "string"
+     },
+     "args": {
+      "type": "array",
+      "description": "Typed arguments, at most 16, depth 4: void, bool, u32, i32, u64, i64, u128, i128, symbol, string, bytes (hex), address, vec, map.",
+      "items": {
+       "type": "object",
+       "required": [
+        "type"
+       ],
+       "properties": {
+        "type": {
+         "type": "string"
+        },
+        "value": {}
+       }
+      },
+      "example": [
+       {
+        "type": "address",
+        "value": "G..."
+       },
+       {
+        "type": "i128",
+        "value": "1000000"
+       }
+      ]
+     }
+    }
+   },
+   "Operation": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "RECEIVED",
+       "VALIDATING",
+       "SIMULATING",
+       "SIGNING",
+       "SUBMITTED",
+       "PENDING_RECONCILIATION",
+       "CONFIRMED",
+       "FAILED",
+       "EXPIRED"
+      ]
+     },
+     "terminal": {
+      "type": "boolean"
+     },
+     "network": {
+      "type": "string"
+     },
+     "contract": {
+      "type": "string"
+     },
+     "method": {
+      "type": "string"
+     },
+     "args": {
+      "type": "array",
+      "items": {}
+     },
+     "attempt": {
+      "type": "integer"
+     },
+     "pinned": {
+      "type": "object",
+      "description": "The deployment this operation was validated against; it never changes afterwards.",
+      "properties": {
+       "deployment_id": {
+        "type": "string"
+       },
+       "contract_id": {
+        "type": "string"
+       },
+       "wasm_hash": {
+        "type": "string"
+       }
+      }
+     },
+     "transaction": {
+      "type": "object",
+      "properties": {
+       "hash": {
+        "type": "string"
+       },
+       "source_account": {
+        "type": "string"
+       },
+       "sequence": {
+        "type": "integer"
+       },
+       "max_time": {
+        "type": "integer"
+       },
+       "send_outcome": {
+        "type": "string"
+       },
+       "send_count": {
+        "type": "integer"
+       },
+       "last_sent_at": {
+        "type": "string",
+        "format": "date-time"
+       }
+      }
+     },
+     "result_xdr": {
+      "type": "string"
+     },
+     "error": {
+      "type": "object",
+      "properties": {
+       "code": {
+        "type": "string"
+       },
+       "detail": {
+        "type": "string"
+       }
+      }
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "completed_at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "links": {
+      "type": "object",
+      "properties": {
+       "self": {
+        "type": "string"
+       },
+       "events": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
+   "Event": {
+    "type": "object",
+    "properties": {
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     },
+     "attempt": {
+      "type": "integer"
+     },
+     "reason_code": {
+      "type": "string"
+     },
+     "detail": {
+      "type": "string"
+     },
+     "actor": {
+      "type": "string"
+     },
+     "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   }
+  }
+ }
+}

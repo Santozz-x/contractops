@@ -120,6 +120,10 @@ type OperationRepo interface {
 	// Create inserts the operation in state RECEIVED together with its creation event.
 	Create(ctx context.Context, op NewOperation) (Operation, error)
 	Get(ctx context.Context, id string) (Operation, error)
+	// FindByTxHash returns the operation that has (or had, in an earlier attempt) a
+	// transaction with this hash, and the attempt number that carried it.
+	// It returns operation.ErrNotFound when no operation matches.
+	FindByTxHash(ctx context.Context, hash string) (Operation, int, error)
 	// Transition is a compare-and-swap: it applies the move only if the row is
 	// in `from`, writes the operation_events row in the same statement, and
 	// returns operation.ErrStateConflict otherwise. Moves outside the state

@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 
-	"contractops/internal/execution/builder"
+	"contractops/internal/execution/args"
 	"contractops/internal/resilience/idempotency"
 	"contractops/internal/security"
 	"contractops/internal/storage"
@@ -59,7 +59,7 @@ func (s *Service) Submit(ctx context.Context, req Request) (Result, error) {
 	if err := req.KeyRef.Validate(); err != nil {
 		return Result{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
-	if _, err := builder.ParseArgs(req.Args); err != nil {
+	if _, err := args.ParseArgs(req.Args); err != nil {
 		return Result{}, fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 	fp, err := idempotency.Fingerprint(req.Network, req.ContractName, req.Method, req.Args, string(req.KeyRef))

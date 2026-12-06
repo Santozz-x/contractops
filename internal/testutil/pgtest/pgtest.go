@@ -25,6 +25,15 @@ const EnvURL = "CONTRACTOPS_TEST_DATABASE_URL"
 // migration, and returns a connected DB. The database is dropped on cleanup.
 func New(t testing.TB) *postgres.DB {
 	t.Helper()
+	db, _ := NewWithURL(t)
+	return db
+}
+
+// NewWithURL is New plus the URL of the new database, for tests that start a
+// binary (cmd/api, cmd/worker) against it. The URL carries the test server's
+// credentials: pass it through the child's environment, never log it.
+func NewWithURL(t testing.TB) (*postgres.DB, string) {
+	t.Helper()
 	base := os.Getenv(EnvURL)
 	if base == "" {
 		t.Skipf("%s not set: skipping PostgreSQL test", EnvURL)
@@ -75,7 +84,7 @@ func New(t testing.TB) *postgres.DB {
 		defer c.Close(cctx)
 		_, _ = c.Exec(cctx, `DROP DATABASE IF EXISTS `+pgx.Identifier{name}.Sanitize()+` WITH (FORCE)`)
 	})
-	return db
+	return db, u.String()
 }
 
 func sanitizeErr(err error) string {

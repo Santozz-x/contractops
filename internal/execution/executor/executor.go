@@ -27,6 +27,7 @@ import (
 	"contractops/internal/clock"
 	"contractops/internal/contracts/registry"
 	"contractops/internal/execution"
+	"contractops/internal/execution/args"
 	"contractops/internal/execution/builder"
 	"contractops/internal/execution/operation"
 	"contractops/internal/execution/signer"
@@ -281,7 +282,7 @@ func (e *Executor) validate(ctx context.Context, op storage.Operation) (bool, er
 	if err != nil {
 		return false, e.fail(ctx, op, "UNKNOWN_CONTRACT", err.Error())
 	}
-	if _, err := builder.ParseArgs(op.Args); err != nil {
+	if _, err := args.ParseArgs(op.Args); err != nil {
 		return false, e.fail(ctx, op, "BAD_ARGS", err.Error())
 	}
 	account, err := e.d.Signer.PublicKey(ctx, op.KeyRef)
@@ -351,7 +352,7 @@ func (e *Executor) simulateAndSign(ctx context.Context, op storage.Operation) (c
 		}
 		return false, false, err
 	}
-	args, err := builder.ParseArgs(op.Args)
+	args, err := args.ParseArgs(op.Args)
 	if err != nil {
 		return false, false, e.fail(ctx, op, "BAD_ARGS", err.Error())
 	}

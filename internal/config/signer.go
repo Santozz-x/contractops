@@ -18,6 +18,8 @@ import (
 type SignerSource struct {
 	KeyFile string
 	KeyEnv  string
+	// KeyRef is the logical name the key is registered under (default "service").
+	KeyRef string
 }
 
 // IsSet reports whether a source is configured.

@@ -412,3 +412,20 @@ func (r *operationRepo) CountByState(ctx context.Context) (map[operation.State]i
 	}
 	return out, mapError(rows.Err())
 }
+
+// FindByTxHash implements storage.OperationRepo.
+func (r *operationRepo) FindByTxHash(ctx context.Context, hash string) (storage.Operation, int, error) {
+	var (
+		id      string
+		attempt int
+	)
+	err := r.q.QueryRow(ctx, `SELECT operation_id::text, attempt_no FROM operation_attempts WHERE tx_hash = $1`, hash).Scan(&id, &attempt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return storage.Operation{}, 0, operation.ErrNotFound
+	}
+	if err != nil {
+		return storage.Operation{}, 0, mapError(err)
+	}
+	op, err := r.Get(ctx, id)
+	return op, attempt, err
+}

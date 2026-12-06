@@ -60,10 +60,29 @@ func (f *Fixture) Ops() storage.OperationRepo { return f.DB.Repos().Operations()
 // Create inserts a RECEIVED operation calling deposit.
 func (f *Fixture) Create(t testing.TB, key string) storage.Operation {
 	t.Helper()
-	op, err := f.Ops().Create(context.Background(), storage.NewOperation{
-		Principal: "agent-1", IdempotencyKey: key, Network: "testnet", ContractName: "payment_vault",
-		Method: "deposit", Args: []byte(`[{"type":"address","value":"GBYAORSPDFAYBJC4HIQOUAUF34JPCEEWCG7TO4EFYJTQYUVSPJTO67QI"},{"type":"i128","value":"5"}]`),
-		KeyRef: "service", Actor: "test"})
+	return f.CreateOp(t, storage.NewOperation{IdempotencyKey: key})
+}
+
+// CreateOp inserts a RECEIVED operation; empty fields of n get deposit defaults.
+func (f *Fixture) CreateOp(t testing.TB, n storage.NewOperation) storage.Operation {
+	t.Helper()
+	def := func(dst *string, v string) {
+		if *dst == "" {
+			*dst = v
+		}
+	}
+	def(&n.Principal, "agent-1")
+	def(&n.Network, "testnet")
+	def(&n.ContractName, "payment_vault")
+	def(&n.Method, "deposit")
+	def(&n.Actor, "test")
+	if n.KeyRef == "" {
+		n.KeyRef = "service"
+	}
+	if len(n.Args) == 0 {
+		n.Args = []byte(`[{"type":"address","value":"GBYAORSPDFAYBJC4HIQOUAUF34JPCEEWCG7TO4EFYJTQYUVSPJTO67QI"},{"type":"i128","value":"5"}]`)
+	}
+	op, err := f.Ops().Create(context.Background(), n)
 	if err != nil {
 		t.Fatalf("opfix: create: %v", err)
 	}

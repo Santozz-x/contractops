@@ -57,6 +57,10 @@ type Server struct {
 	status     map[string]txOutcome
 	hang       chan struct{}
 
+	// OnSend, when set, is called at the start of every sendTransaction, before the
+	// node reacts, with the hash of the envelope. It must not call back into the Server.
+	OnSend func(hash string)
+
 	// Simulate overrides the simulateTransaction response; nil = a valid default.
 	Simulate func(txB64 string) protocol.SimulateTransactionResponse
 }
@@ -227,6 +231,14 @@ func (s *Server) dispatch(req rpcReq, fault Fault) (any, *rpcError) {
 	case "sendTransaction":
 		var p protocol.SendTransactionRequest
 		_ = json.Unmarshal(req.Params, &p)
+		if s.OnSend != nil {
+			if g, err := txnbuild.TransactionFromXDR(p.Transaction); err == nil {
+				if tx, ok := g.Transaction(); ok {
+					h, _ := tx.HashHex(s.Passphrase)
+					s.OnSend(h)
+				}
+			}
+		}
 		return s.sendTransaction(p.Transaction, fault), nil
 	case "getTransaction":
 		var p protocol.GetTransactionRequest

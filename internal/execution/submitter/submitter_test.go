@@ -153,7 +153,11 @@ func (l lyingRPC) SendTransaction(context.Context, protocol.SendTransactionReque
 func TestHashMismatchFailsLoudly(t *testing.T) {
 	r := newRig(t)
 	tx := r.signed(t, 10)
-	s := submitter.New(lyingRPC{hash: "00" + tx.TxHash[2:], status: "PENDING"})
+	other := "0"
+	if tx.TxHash[0] == '0' { // always differ from the real hash, whatever the random key produced
+		other = "1"
+	}
+	s := submitter.New(lyingRPC{hash: other + tx.TxHash[1:], status: "PENDING"})
 	res, err := s.Submit(context.Background(), tx)
 	if !errors.Is(err, submitter.ErrHashMismatch) || res.Outcome != submitter.OutcomeAmbiguous {
 		t.Fatalf("res = %+v, err = %v", res, err)

@@ -4,6 +4,8 @@
 package execution
 
 import (
+	"context"
+
 	"github.com/stellar/go-stellar-sdk/xdr"
 
 	"contractops/internal/contracts/registry"
@@ -37,4 +39,15 @@ type PreparedTx struct {
 type SignedTx struct {
 	PreparedTx
 	SignedEnvelopeXDR string
+}
+
+// Executor drives operations through the pre-send and send phases. Resolution
+// of sent transactions belongs to the reconciler.
+type Executor interface {
+	// RunOnce claims one runnable operation and drives it until it must wait,
+	// is handed to the reconciler, or reaches a terminal state. It reports
+	// whether an operation was claimed.
+	RunOnce(ctx context.Context) (bool, error)
+	// Run loops RunOnce until ctx is cancelled.
+	Run(ctx context.Context) error
 }

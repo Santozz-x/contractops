@@ -23,3 +23,40 @@ Entries are appended as they happen. Date format: YYYY-MM-DD.
 - **Observed:** 2 high severity findings; the chain is `@caatinga/cli` -> vulnerable `tar`.
 - **Impact:** Dev-time tool only; not shipped in the backend. Not fixed with `audit fix --force`.
 - **Resolution/limitation:** CLI kept project-local under `tools/caatinga`, never installed in the runtime image.
+
+## F-03 — `ctg deploy` requires a pre-existing `caatinga.artifacts.json` (2026-12-06)
+
+- **Context:** Adding Caatinga to an existing repo (config written by hand, no `ctg init`).
+- **Steps:** `ctg deploy payment_vault --network testnet --source <alias>` with no artifacts file.
+- **Expected:** Deploy creates the file (the README says deploy "writes the contract ID to `caatinga.artifacts.json`").
+- **Observed:** `CAATINGA_ARTIFACT_NOT_FOUND`; hint says to run `ctg init` or create the file first.
+- **Impact:** One extra step for projects not scaffolded by `ctg init`; the required initial shape is not documented where the error points.
+- **Resolution:** Wrote the same empty skeleton `ctg init --minimal` generates (`version: 2`, empty `contracts` and `dependencyGraph` objects under `networks.testnet`).
+
+## F-04 — `ctg invoke`/`ctg read` extra arguments need a `--` separator (2026-12-06)
+
+- **Observed:** `ctg invoke payment_vault.initialize --admin cops-admin ...` fails with `error: unknown option '--admin'`. `... -- --admin cops-admin` works.
+- **Expected:** The docs say extra args are "forwarded to the Stellar implicit contract CLI" without mentioning `--`.
+- **Resolution:** Always use `--`.
+
+## F-05 — Numeric argument values are treated as identity aliases (2026-12-06)
+
+- **Observed:** `-- --account cops-service --amount 1000000` fails with `CAATINGA_ADDRESS_ALIAS_UNRESOLVED` for `amount` ("looks like a CLI identity alias").
+- **Impact:** A failed `invoke` inside a shell pipeline is easy to miss; one test run here continued past it (our own pipeline masked the exit code, not a Caatinga bug).
+- **Resolution:** `--no-resolve-aliases` on calls that take numeric arguments.
+
+## F-06 — `deployedAt` is overwritten by an in-place upgrade (2026-12-06)
+
+- **Observed:** After `ctg upgrade`, the contract's `deployedAt` equals the upgrade time; the original deployment time survives only in `history[].deployedAt`.
+- **Impact:** Consumers cannot read the instance's creation time from the top-level entry. Our Registry takes it from history when needed.
+
+## F-07 — `buildFeatures` format is documented inconsistently (2026-12-06)
+
+- **Observed:** `docs/config.md` describes `buildFeatures` as "Cargo features"; another upstream doc shows raw arguments (`['--no-default-features', '--features', 'testnet']`).
+- **Verified here:** `buildFeatures: ["--features", "v2"]` works and produces the V2 WASM (hash `07b53bef…`). The bare form `["v2"]` was not tested.
+
+## F-08 — `ctg doctor` reports "Project dependencies not installed" for a contract-only repo (2026-12-06)
+
+- **Context:** Caatinga installed project-local under `tools/caatinga`, repo root has no `package.json`.
+- **Observed:** Doctor status "blocked" for that item, but `build`, `deploy`, `upgrade`, `invoke` and `read` all worked.
+- **Impact:** Misleading "blocked" status for non-Node repos.

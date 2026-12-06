@@ -1,0 +1,30 @@
+{
+  "project": "contractops",
+  "networks": {
+    "testnet": {
+      "contracts": {
+        "payment_vault": {
+          "contractId": "CDVUVR3DTJ4YRAS6ZJV372B323OPJFNHQWE6N362TPQZSXCZRLMMRBYF",
+          "wasmHash": "3299ff3f16f43873313e8ba7daa0423817b2d66f046a22ae68eebfffba8c3469",
+          "deployedAt": "2026-12-06T19:39:06.906Z",
+          "sourcePath": "./contracts/payment_vault",
+          "wasmPath": "./contracts/payment_vault/target/wasm32v1-none/release/payment_vault.wasm",
+          "dependencies": [],
+          "resolvedDeployArgs": {},
+          "metadata": {
+            "gitCommit": "31a3524536f1687c155a4ac8090d54362b3afdac",
+            "rustcVersion": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+            "caatingaVersion": "3.14.1",
+            "network": "testnet",
+            "timestamp": "2026-12-06T19:39:06.904Z",
+            "checksum": "3299ff3f16f43873313e8ba7daa0423817b2d66f046a22ae68eebfffba8c3469"
+          }
+        }
+      },
+      "dependencyGraph": {
+        "payment_vault": []
+      }
+    }
+  },
+  "version": 2
+}

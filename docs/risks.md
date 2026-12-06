@@ -5,10 +5,10 @@ Probability / Impact: L = low, M = medium, H = high. State: OPEN, MITIGATING, CL
 | ID | Risk | Prob | Impact | Mitigation | Owner | State |
 | --- | --- | --- | --- | --- | --- | --- |
 | R-01 | Caatinga (Node/TS CLI) vs Go backend: no shared library, only the JSON artifact | L | M | Parse the documented schema v1/v2 ourselves; reject unknown versions; fixtures generated from real Caatinga output | Backend | OPEN |
-| R-02 | Stellar CLI 30.x newer than Caatinga's last-tested 28.0.0; output parsing may break | M | H | Try 30.x first; fall back to pinning 28.x; record any breakage in `caatinga-friction.md` | Contract | OPEN |
+| R-02 | Stellar CLI 30.x newer than Caatinga's last-tested 28.0.0; output parsing may break | M | H | Try 30.x first; fall back to pinning 28.x; record any breakage in `caatinga-friction.md`. Verified 2026-12-06: build, deploy, upgrade, invoke and read all work on 30.0.1 (warnings only) | Contract | MITIGATING |
 | R-03 | Artifact structure changes between Caatinga versions | L | H | Pin `@caatinga/cli` exact version; strict parser with version gate; fixture tests | Backend | OPEN |
-| R-04 | In-place upgrade needs an `upgrade()` entrypoint absent from the original V1 spec | H | H | V1 ships admin-gated `upgrade(new_wasm_hash)`; covered by contract tests | Contract | MITIGATING |
-| R-05 | V2 storage layout incompatible with V1 state after upgrade | M | H | Keep identical storage keys; test state survives upgrade on testnet, not only in unit tests | Contract | OPEN |
+| R-04 | In-place upgrade needs an `upgrade()` entrypoint absent from the original V1 spec | H | H | V1 ships admin-gated `upgrade(new_wasm_hash)`; covered by contract tests | Contract | CLOSED |
+| R-05 | V2 storage layout incompatible with V1 state after upgrade | M | H | Keep identical storage keys; test state survives upgrade on testnet, not only in unit tests | Contract | CLOSED |
 | R-06 | Stellar RPC failures / timeouts / rate limits | M | M | Timeouts, retry with exponential backoff + jitter, circuit breaker; failure tests with a controllable fake RPC plus real-testnet runs | Resilience | OPEN |
 | R-07 | Duplicate on-chain transactions after timeout post-submit | M | H | Persist tx hash before submit; reconcile by hash via `getTransaction`; never resubmit a possibly-sent tx; DB unique idempotency key | Resilience | OPEN |
 | R-08 | Signing errors (sequence numbers, auth entries, fee bumps) | M | M | Simulate, assemble with `minResourceFee`, per-account sequence serialization, bounded retry on `tx_bad_seq` | Backend | OPEN |

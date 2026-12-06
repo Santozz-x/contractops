@@ -60,3 +60,10 @@ Entries are appended as they happen. Date format: YYYY-MM-DD.
 - **Context:** Caatinga installed project-local under `tools/caatinga`, repo root has no `package.json`.
 - **Observed:** Doctor status "blocked" for that item, but `build`, `deploy`, `upgrade`, `invoke` and `read` all worked.
 - **Impact:** Misleading "blocked" status for non-Node repos.
+
+## F-09 — `history[]` can describe states a consumer never observed (2026-12-06)
+
+- **Observed:** In real capture 02 (redeploy), `history` lists the old instance twice: `(CDVUVR…, V1, in-place)` and `(CDVUVR…, V2, new-contract)`. The consumer last saw `(CDVUVR…, V1)`; the V2 state in between was never written to a file it read (capture 03 was lost).
+- **Impact:** A consumer that compares only the exact previous state with the entry's `upgradeType` rejects a legitimate redeploy. The first version of our history cross-check did exactly that and failed the replay of the real captures.
+- **Resolution:** The watcher compares the **latest** history entry for the instance (ordered by `supersededAt`), not the entry for the exact observed state, and treats history as advisory (on-chain contract id and wasm hash decide). Covered by `TestHistoryWithUnobservedIntermediateStatesIsAccepted` and `TestReplayRealCapturesAgainstPostgres`.
+- **Meaning of `upgradeType`:** it describes how the recorded state **ended**: `in-place` = the instance was upgraded, `new-contract` = the instance was abandoned for a new one.

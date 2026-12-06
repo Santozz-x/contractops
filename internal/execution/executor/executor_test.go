@@ -2,6 +2,7 @@ package executor_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 	"contractops/internal/clock"
 	"contractops/internal/config"
 	"contractops/internal/contracts/registry"
+	"contractops/internal/execution"
 	"contractops/internal/execution/builder"
 	"contractops/internal/execution/executor"
 	"contractops/internal/execution/operation"
@@ -25,6 +27,9 @@ import (
 	"contractops/internal/execution/signer"
 	"contractops/internal/execution/simulator"
 	"contractops/internal/execution/submitter"
+	"contractops/internal/resilience/circuitbreaker"
+	"contractops/internal/resilience/retry"
+	"contractops/internal/resilience/rpcguard"
 	"contractops/internal/storage"
 	"contractops/internal/testutil/fakerpc"
 	"contractops/internal/testutil/opfix"
@@ -60,6 +65,7 @@ type rig struct {
 	clk    *clock.Fake
 	reg    *stubRegistry
 	kp     *keypair.Full
+	br     *circuitbreaker.Breaker
 	ex     *executor.Executor
 	rec    *reconciler.Reconciler
 	client *rpcclient.Client
@@ -68,6 +74,7 @@ type rig struct {
 
 type opt func(*rigOpts)
 type rigOpts struct {
+	guarded   bool
 	cfg       executor.Config
 	allow     func(string) bool
 	authorize executor.Authorizer
@@ -115,12 +122,25 @@ func newRig(t *testing.T, opts ...opt) *rig {
 		Submitter: submitter.New(client), Clock: clk, NetworkPassphrase: network.TestNetworkPassphrase,
 		Authorize: o.authorize,
 	}
+	var br *circuitbreaker.Breaker
+	var lookup reconciler.RPC = client
+	if o.guarded {
+		// One breaker per RPC endpoint, shared by every adapter, exactly as the worker wires it.
+		br = circuitbreaker.New(circuitbreaker.Config{FailureThreshold: 2, Window: time.Minute, OpenTimeout: 30 * time.Second,
+			Counts: rpcguard.CountsAsEndpointFailure}, clk)
+		g := rpcguard.Guard{Breaker: br, Retrier: retry.Retrier{Clock: instantSleep{clk},
+			Policy: retry.Policy{MaxAttempts: 2, Initial: time.Millisecond, Multiplier: 1}}}
+		deps.Sequence = rpcguard.Sequence{Inner: deps.Sequence, G: g}
+		deps.Simulator = rpcguard.Simulator{Inner: deps.Simulator, G: g}
+		deps.Submitter = rpcguard.Submitter{Inner: deps.Submitter, Breaker: br}
+		lookup = rpcguard.Lookup{Inner: client, G: g}
+	}
 	ex, err := executor.New(deps, o.cfg, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec := reconciler.New(f.DB, reconciler.NewChecker(client, 0), clk, reconciler.Config{Worker: "r1", PollInterval: time.Second}, nil)
-	return &rig{t: t, f: f, srv: srv, clk: clk, reg: reg, kp: kp, ex: ex, rec: rec, client: client, deps: deps}
+	rec := reconciler.New(f.DB, reconciler.NewChecker(lookup, 0), clk, reconciler.Config{Worker: "r1", PollInterval: time.Second}, nil)
+	return &rig{t: t, f: f, srv: srv, clk: clk, reg: reg, kp: kp, br: br, ex: ex, rec: rec, client: client, deps: deps}
 }
 
 func (r *rig) op(id string) storage.Operation {
@@ -654,5 +674,177 @@ func TestNoSecretsInOperationsEventsOrAudit(t *testing.T) {
 	}
 	if strings.Contains(blob+auditBlob, seed) || strings.Contains(blob+auditBlob, "S"+seed[1:8]) {
 		t.Fatal("key material leaked into the database")
+	}
+}
+
+// instantSleep makes the in-call retry back-off cost no wall time.
+type instantSleep struct{ *clock.Fake }
+
+func (instantSleep) Sleep(ctx context.Context, _ time.Duration) error { return ctx.Err() }
+
+func TestOutageBeforeSendOpensTheBreakerAndNeverFailsTheOperation(t *testing.T) {
+	r := newRig(t, func(o *rigOpts) { o.guarded = true })
+	op := r.f.Create(t, "k1")
+	r.srv.Inject("simulateTransaction", fakerpc.FaultHTTP500, fakerpc.FaultHTTP500, fakerpc.FaultHTTP500)
+	r.run() // two attempts, both fail: the breaker opens
+	if r.br.State() != circuitbreaker.Open {
+		t.Fatalf("breaker = %v", r.br.State())
+	}
+	if s := r.op(op.ID).State; s != operation.Simulating {
+		t.Fatalf("state = %s: an outage is a reason to wait", s)
+	}
+	calls := r.srv.Calls("simulateTransaction")
+	r.clk.Advance(3 * time.Second)
+	r.run() // breaker still open: no call reaches the node
+	if r.srv.Calls("simulateTransaction") != calls || r.op(op.ID).State != operation.Simulating {
+		t.Fatalf("simulate calls %d -> %d, state %s", calls, r.srv.Calls("simulateTransaction"), r.op(op.ID).State)
+	}
+	r.clk.Advance(31 * time.Second) // open timeout over: one probe; the third injected fault is consumed by it
+	r.run()
+	r.clk.Advance(31 * time.Second)
+	r.run()
+	got := r.op(op.ID)
+	if got.State != operation.Submitted || got.SendOutcome != "ACCEPTED" {
+		t.Fatalf("after recovery: state=%s outcome=%s", got.State, got.SendOutcome)
+	}
+}
+
+func TestOpenBreakerBeforeTheSendMeansNotSentAndTheSameEnvelopeGoesLater(t *testing.T) {
+	r := newRig(t, func(o *rigOpts) { o.guarded = true })
+	op := r.f.Create(t, "k1")
+	trip := errors.New("node down")
+	r.srv.Simulate = func(string) protocol.SimulateTransactionResponse {
+		// The node degrades right after the simulation answered: the breaker opens before the send.
+		for i := 0; i < 2; i++ {
+			_ = r.br.Do(context.Background(), func(context.Context) error { return trip })
+		}
+		return fakerpc.DefaultSimulation(1100)
+	}
+	r.run()
+	first := r.op(op.ID)
+	if first.State != operation.Submitted || first.SendOutcome != "TRY_AGAIN_LATER" || first.TxHash == "" {
+		t.Fatalf("state=%s outcome=%s", first.State, first.SendOutcome)
+	}
+	if r.srv.Calls("sendTransaction") != 0 {
+		t.Fatal("a send reached the node although its breaker was open")
+	}
+	r.srv.Simulate = nil
+	r.clk.Advance(31 * time.Second) // breaker half-open; the back-off is over
+	r.run()
+	second := r.op(op.ID)
+	if second.TxHash != first.TxHash || second.SignedEnvelopeXDR != first.SignedEnvelopeXDR || second.Attempt != 1 ||
+		second.SendOutcome != "ACCEPTED" || second.SendCount != 2 || r.srv.Calls("sendTransaction") != 1 {
+		t.Fatalf("second = outcome %s count %d attempt %d sends %d", second.SendOutcome, second.SendCount, second.Attempt, r.srv.Calls("sendTransaction"))
+	}
+}
+
+func TestOpenBreakerNeverFailsOrReSendsAPendingOperation(t *testing.T) {
+	r := newRig(t, func(o *rigOpts) { o.guarded = true })
+	op := r.f.Create(t, "k1")
+	r.srv.Inject("sendTransaction", fakerpc.FaultDrop)
+	r.run()
+	pending := r.op(op.ID)
+	if pending.State != operation.PendingReconciliation {
+		t.Fatalf("state = %s", pending.State)
+	}
+	// The node stops answering lookups: the breaker opens, the operation is left alone.
+	r.srv.Inject("getTransaction", fakerpc.FaultHTTP500, fakerpc.FaultHTTP500) // two attempts of the first lookup open the breaker
+	for i := 0; i < 3; i++ {
+		r.clk.Advance(2 * time.Second)
+		r.rec.ReconcileOnce(context.Background())
+	}
+	if r.br.State() != circuitbreaker.Open {
+		t.Fatalf("breaker = %v", r.br.State())
+	}
+	before := r.srv.Calls("getTransaction")
+	r.clk.Advance(2 * time.Second)
+	r.rec.ReconcileOnce(context.Background())
+	if r.srv.Calls("getTransaction") != before {
+		t.Fatal("the reconciler hammered an endpoint whose breaker is open")
+	}
+	if s := r.op(op.ID).State; s != operation.PendingReconciliation {
+		t.Fatalf("an open breaker moved a PENDING_RECONCILIATION operation to %s", s)
+	}
+	if r.srv.Calls("sendTransaction") != 1 {
+		t.Fatal("something was sent while the operation was pending")
+	}
+	// Recovery: the chain answers and decides.
+	r.srv.Confirm(pending.TxHash, true)
+	r.clk.Advance(31 * time.Second)
+	r.rec.ReconcileOnce(context.Background())
+	r.clk.Advance(31 * time.Second)
+	r.rec.ReconcileOnce(context.Background())
+	if s := r.op(op.ID).State; s != operation.Confirmed {
+		t.Fatalf("state = %s", s)
+	}
+}
+
+// crashingSubmitter simulates a process that dies in the middle of the send call.
+type crashingSubmitter struct{ inner submitter.Submitter }
+
+type processDied struct{}
+
+func (c crashingSubmitter) Submit(context.Context, execution.SignedTx) (submitter.Result, error) {
+	panic(processDied{})
+}
+
+func TestWorkerDyingBetweenCommitAndSendIsRecoveredWithoutASecondTransaction(t *testing.T) {
+	r := newRig(t)
+	op := r.f.Create(t, "k1")
+
+	dying := r.deps
+	dying.Submitter = crashingSubmitter{}
+	victim, err := executor.New(dying, executor.Config{Worker: "doomed", Lease: 20 * time.Second}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	func() {
+		defer func() {
+			if p := recover(); p != nil {
+				if _, ok := p.(processDied); !ok {
+					panic(p)
+				}
+			}
+		}()
+		victim.RunOnce(context.Background())
+	}()
+	stuck := r.op(op.ID)
+	if stuck.State != operation.Submitted || stuck.SendOutcome != "" || stuck.TxHash == "" || stuck.LeasedBy != "doomed" {
+		t.Fatalf("after the crash: state=%s outcome=%q hash=%q lease=%q", stuck.State, stuck.SendOutcome, stuck.TxHash, stuck.LeasedBy)
+	}
+	if r.srv.Calls("sendTransaction") != 0 {
+		t.Fatal("the crashed worker had not sent anything")
+	}
+
+	// While the dead worker's claim is still valid nobody touches the operation.
+	if r.run() {
+		t.Fatal("a live claim was taken over")
+	}
+	// The claim expires; the survivor parks the operation instead of sending blind.
+	r.clk.Advance(21 * time.Second)
+	if !r.run() {
+		t.Fatal("the survivor never picked it up")
+	}
+	parked := r.op(op.ID)
+	if parked.State != operation.PendingReconciliation || r.lastEvent(op.ID).ReasonCode != "SEND_STATE_UNKNOWN" || r.srv.Calls("sendTransaction") != 0 {
+		t.Fatalf("state=%s reason=%s sends=%d", parked.State, r.lastEvent(op.ID).ReasonCode, r.srv.Calls("sendTransaction"))
+	}
+	if parked.TxHash != stuck.TxHash || parked.SignedEnvelopeXDR != stuck.SignedEnvelopeXDR {
+		t.Fatal("recovery changed the stored transaction")
+	}
+
+	// The chain never saw it. Once it can no longer be included, it expires and the account is free.
+	r.srv.SetLedger(1100, r.clk.Now().Unix()+int64(10*time.Minute/time.Second), 1)
+	r.clk.Advance(2 * time.Second)
+	r.rec.ReconcileOnce(context.Background())
+	done := r.op(op.ID)
+	if done.State != operation.Expired {
+		t.Fatalf("state = %s", done.State)
+	}
+	if r.srv.Calls("sendTransaction") != 0 || len(r.srv.SentHashes()) != 0 {
+		t.Fatal("a transaction was sent during recovery")
+	}
+	if err := r.f.DB.Repos().Leases().Acquire(context.Background(), r.kp.Address(), r.f.Create(t, "probe").ID, time.Minute, r.clk.Now()); err != nil {
+		t.Fatalf("account lease not released on expiry: %v", err)
 	}
 }

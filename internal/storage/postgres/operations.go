@@ -391,3 +391,24 @@ func (r *operationRepo) Events(ctx context.Context, id string) ([]storage.Operat
 	}
 	return out, mapError(rows.Err())
 }
+
+// CountByState implements storage.OperationRepo.
+func (r *operationRepo) CountByState(ctx context.Context) (map[operation.State]int, error) {
+	rows, err := r.q.Query(ctx, `SELECT state, count(*) FROM operations GROUP BY state`)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	defer rows.Close()
+	out := map[operation.State]int{}
+	for rows.Next() {
+		var (
+			st string
+			n  int
+		)
+		if err := rows.Scan(&st, &n); err != nil {
+			return nil, mapError(err)
+		}
+		out[operation.State(st)] = n
+	}
+	return out, mapError(rows.Err())
+}

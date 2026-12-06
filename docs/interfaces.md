@@ -612,6 +612,24 @@ var ErrFingerprintMismatch = errors.New("idempotency: key reused with a differen
 ```
 `fingerprint` = hex SHA-256 over canonical JSON of (network, contract name, method, args, key ref).
 
+**As built (T-003)** - where the final code differs from the sketch above:
+
+- `retry.Retrier{Policy, Classify, Clock, Rand}.Do` is the primary form; `retry.Do` is a wrapper with the default random source.
+  `Jitter` is the randomised *fraction* of each wait: the wait is uniform in `[d*(1-Jitter), d]`, so `1` is full jitter.
+  Exhaustion returns `*retry.ExhaustedError{Attempts, Err}` (Unwrap gives the last error).
+- `rpcguard` (`internal/resilience/rpcguard`) applies the policies at the ports: `Sequence`, `Simulator` and `Lookup`
+  (getTransaction) retry through the breaker; `Submitter` has a breaker and **no retry**. Only transport-level failures
+  count against the breaker (`CountsAsEndpointFailure`); simulation errors, hash mismatches, cancellations and
+  definitive send answers do not.
+- An open breaker is `Permanent` *inside* a retry loop (no sleeping for a breaker that stays open for tens of seconds); the caller
+  waits on its own schedule. In the executor that is the claim-lease wait, so a pre-send operation just stays where it is.
+  Before a send, an open breaker yields `OutcomeTryAgainLater` with no node call: literally "not sent", so re-sending the stored
+  envelope later is allowed (rule 9.2.3). A `SUBMITTED`/`PENDING_RECONCILIATION` operation is never failed because of a breaker.
+- Idempotency: `idempotency.Store` is exposed as `storage.Repos.Idempotency()` so `Begin`, `operations.Create` and `Attach` run in one
+  database transaction (`intake.Service.Submit`). It adds `Complete` (immutable response snapshot), `Purge` and
+  `ErrAlreadyAttached`. Expired records are replaced on `Begin`. The fingerprint also canonicalises the JSON of `args`.
+- `recovery.Inspect` reports in-flight work at start-up; recovery itself is the claim protocol (section 5.5).
+
 ---
 
 ## 7. Storage repositories (`internal/storage`)

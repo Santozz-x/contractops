@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"contractops/internal/resilience/idempotency"
 	"contractops/internal/storage"
 )
 
@@ -132,6 +133,7 @@ func (r *repos) Operations() storage.OperationRepo   { return &operationRepo{q: 
 func (r *repos) Leases() storage.AccountLeaseRepo    { return &leaseRepo{q: r.q} }
 func (r *repos) Deployments() storage.DeploymentRepo { return &deploymentRepo{q: r.q} }
 func (r *repos) Audit() storage.AuditRepo            { return &auditRepo{q: r.q} }
+func (r *repos) Idempotency() idempotency.Store      { return &idempotencyRepo{q: r.q} }
 
 // mapError converts the custom SQLSTATE values raised by the guard triggers
 // into sentinel errors. Other errors pass through unchanged.

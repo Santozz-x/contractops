@@ -141,6 +141,8 @@ type OperationRepo interface {
 	List(ctx context.Context, f ListFilter) ([]Operation, error)
 	// Events returns the transition log of an operation, oldest first.
 	Events(ctx context.Context, id string) ([]OperationEvent, error)
+	// CountByState returns how many operations are in each state (states with none are absent).
+	CountByState(ctx context.Context) (map[operation.State]int, error)
 }
 
 // OperationEvent is one row of the transition log.

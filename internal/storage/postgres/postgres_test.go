@@ -289,10 +289,13 @@ func TestAdvisoryLockLostWhenConnectionDies(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("TryLock = %v, %v", ok, err)
 	}
-	// Kill the holder's backend from another connection.
+	// Kill the holder's backend from another connection. pg_locks is cluster-wide, so the
+	// filter on this test's own database is essential: other test packages run in parallel
+	// against the same server and must not lose their connections.
 	if _, err := db.Pool().Exec(ctx, `
 		SELECT pg_terminate_backend(pid) FROM pg_locks
-		WHERE locktype = 'advisory' AND granted AND pid <> pg_backend_pid()`); err != nil {
+		WHERE locktype = 'advisory' AND granted AND pid <> pg_backend_pid()
+		  AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`); err != nil {
 		t.Fatal(err)
 	}
 	select {

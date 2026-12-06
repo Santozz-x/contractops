@@ -1,5 +1,11 @@
 # ContractOps Architecture
 
+> **As built (2026-12-06).** This document is the design. Differences in the delivered code: the agent tool layer
+> (`internal/agents`) was not built, the REST API is the agent-facing surface; Redis is not used (rate limits are per
+> process, in memory); the registry writer is the worker's watcher and both processes follow it by polling the revision.
+> See `interfaces.md` section 9A and `README.md` "Honest limits".
+
+
 Status: DRAFT v1, 2026-12-06. Companion to `docs/interfaces.md` (contracts), `docs/adr/` (decisions),
 `docs/phase0-feasibility.md` (verified facts) and `docs/risks.md` (register).
 
